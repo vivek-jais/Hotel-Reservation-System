@@ -1,0 +1,6 @@
+npm init -y
+npm install express prisma @prisma/client
+npx prisma init --> create a prisma folder 
+
+
+npx prisma migrate dev --name init
