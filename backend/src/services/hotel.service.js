@@ -81,19 +81,37 @@ async function getHotelByCity(city) {
 async function getHotelById(id) {
   try {
     const [hotels] = await pool.query(
-      `SELECT h.*, JSON_ARRAYAGG(
-        IF(r.roomNo IS NOT NULL,
-          JSON_OBJECT('roomNo', r.roomNo, 'roomType', r.roomType, 'pricePerNight', r.pricePerNight, 'capacity', r.capacity, 'isAvailable', r.isAvailable),
-          NULL)
-      ) as rooms
+      `SELECT h.*, 
+        COALESCE(
+          JSON_ARRAYAGG(
+            IF(r.roomNo IS NOT NULL,
+              JSON_OBJECT('hotelId',hotelId,'roomNo', r.roomNo, 'roomType', r.roomType, 'pricePerNight', r.pricePerNight, 'capacity', r.capacity, 'isAvailable', r.isAvailable),
+              NULL)
+          ), JSON_ARRAY()
+        ) as rooms
        FROM Hotel h LEFT JOIN Room r ON h.id = r.hotelId
        WHERE h.id = ?
        GROUP BY h.id`,
       [id]
     );
-    return hotels.length
-      ? { ...hotels[0], rooms: typeof hotels[0].rooms === 'string' && hotels[0].rooms ? JSON.parse(hotels[0].rooms).filter(r => r) : [] }
-      : null;
+
+    if (!hotels.length) return null;
+
+    const h = hotels[0];
+    let rooms = [];
+    if (typeof h.rooms === 'string' && h.rooms) {
+      try {
+        rooms = JSON.parse(h.rooms).filter(r => r);
+      } catch (e) {
+        rooms = [];
+      }
+    } else if (Array.isArray(h.rooms)) {
+      rooms = h.rooms.filter(r => r);
+    } else if (typeof h.rooms === 'object' && h.rooms !== null) {
+      rooms = [h.rooms];
+    }
+
+    return { ...h, rooms };
   } catch (error) {
     console.error(error);
     throw error;
